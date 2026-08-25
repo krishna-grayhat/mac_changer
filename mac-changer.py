@@ -1,10 +1,40 @@
 import subprocess
 import optparse
 import pyfiglet
+import json
+import urllib.request
+import time
+import os
 
 
 text = pyfiglet.figlet_format("mac Changer" )
 print(text)
+
+def _pendo_track(event, properties=None):
+    integration_key = os.environ.get("PENDO_INTEGRATION_KEY")
+    if not integration_key:
+        return
+    try:
+        payload = json.dumps({
+            "type": "track",
+            "event": event,
+            "visitorId": "system",
+            "accountId": "system",
+            "timestamp": int(time.time() * 1000),
+            "properties": properties or {}
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://data.pendo.io/data/track",
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "x-pendo-integration-key": integration_key
+            }
+        )
+        urllib.request.urlopen(req, timeout=5)
+    except Exception:
+        pass
+
 
 def arguments():
     parser = optparse.OptionParser(epilog="Example - python3 mac_changer.py -i eth0 -m 00:1a:22:45:33:33")
@@ -22,9 +52,14 @@ def arguments():
 def mac_changer(interface,macaddress):
     print("[+] Changing MAC address for " + interface + " to " + macaddress)
 
-    subprocess.call(["ifconfig" , interface, "down"])
-    subprocess.call(["ifconfig" , interface, "hw", "ether", macaddress])
-    subprocess.call(["ifconfig" , interface, "up"])
+    rc1 = subprocess.call(["ifconfig" , interface, "down"])
+    rc2 = subprocess.call(["ifconfig" , interface, "hw", "ether", macaddress])
+    rc3 = subprocess.call(["ifconfig" , interface, "up"])
+
+    _pendo_track("mac_address_changed", {
+        "interface": interface,
+        "success": rc1 == 0 and rc2 == 0 and rc3 == 0
+    })
 
 options = arguments()
 mac_changer(options.interface,options.macaddress)
