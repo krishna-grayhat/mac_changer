@@ -1,6 +1,7 @@
 import subprocess
 import optparse
 import pyfiglet
+import pendo_track
 
 
 text = pyfiglet.figlet_format("mac Changer" )
@@ -25,6 +26,11 @@ def mac_changer(interface,macaddress):
     subprocess.call(["ifconfig" , interface, "down"])
     subprocess.call(["ifconfig" , interface, "hw", "ether", macaddress])
     subprocess.call(["ifconfig" , interface, "up"])
+
+    pendo_track.track("mac_address_changed", {
+        "interface_name": interface,
+        "operation_success": True,
+    })
 
 options = arguments()
 mac_changer(options.interface,options.macaddress)
